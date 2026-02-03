@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phiếu Học Tập: Nhà Lý (1009–1225)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Merriweather:ital,wght@0,300;0,400;0,700;1,400&family=Roboto:wght@300;400;500;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap'); /* Font thư pháp */
+
+        body { 
+            font-family: 'Roboto', sans-serif; 
+            /* Nền sáng hơn: trắng kem nhẹ, họa tiết mờ đi rất nhiều để không rối mắt */
+            background-color: #fdfbf7; 
+            background-image: radial-gradient(#e5e7eb 1px, transparent 1px), radial-gradient(#e5e7eb 1px, #fdfbf7 1px);
+            background-size: 30px 30px;
+            background-position: 0 0, 15px 15px;
+        }
+        
+        h1, h2, h3, .serif { font-family: 'Merriweather', serif; }
+        .calligraphy { font-family: 'Dancing Script', cursive; }
+
+        /* Custom Styles for Matching Game */
+        .match-item { transition: all 0.3s ease; }
+        .match-item.selected { border-color: #d97706; background-color: #fffbeb; transform: scale(1.02); box-shadow: 0 4px 6px -1px rgba(217, 119, 6, 0.3); }
+        .match-item.matched { border-color: #16a34a; background-color: #f0fdf4; cursor: default; opacity: 0.9; }
+        .match-item.disabled { pointer-events: none; }
+
+        /* Custom Styles for Ordering Game */
+        .order-slot { min-height: 60px; border-style: dashed; }
+        .draggable-item { cursor: pointer; transition: all 0.2s; }
+        .draggable-item:hover { transform: translateY(-2px); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+
+        /* Custom Input Style */
+        .tet-input {
+            border: 2px solid #b91c1c; /* Đỏ đậm */
+            background-color: #ffffff; /* Nền trắng tinh cho dễ đọc chữ nhập vào */
+            color: #7f1d1d;
+            box-shadow: 4px 4px 0px rgba(185, 28, 28, 0.1);
+            transition: all 0.2s;
+        }
+        .tet-input:focus {
+            outline: none;
+            transform: translateY(-2px);
+            box-shadow: 4px 6px 0px rgba(185, 28, 28, 0.2);
+            border-color: #d97706; /* Vàng kim khi focus */
+        }
+    </style>
+</head>
+<body class="min-h-screen py-8 px-4">
+
+    <!-- Audio Elements -->
+    <audio id="sound-correct" src="https://assets.mixkit.co/sfx/preview/mixkit-winning-chimes-2015.mp3" preload="auto"></audio>
+    <audio id="sound-wrong" src="https://assets.mixkit.co/sfx/preview/mixkit-retro-arcade-game-over-470.mp3" preload="auto"></audio>
+    <audio id="sound-click" src="https://assets.mixkit.co/sfx/preview/mixkit-modern-technology-select-3124.mp3" preload="auto"></audio>
+
+    <div class="max-w-4xl mx-auto bg-white shadow-2xl rounded-xl overflow-hidden border-4 border-yellow-500 relative">
+        <!-- Decor góc -->
+        <div class="absolute top-0 left-0 w-16 h-16 border-t-4 border-l-4 border-red-600 rounded-tl-xl z-10 pointer-events-none"></div>
+        <div class="absolute top-0 right-0 w-16 h-16 border-t-4 border-r-4 border-red-600 rounded-tr-xl z-10 pointer-events-none"></div>
+        <div class="absolute bottom-0 left-0 w-16 h-16 border-b-4 border-l-4 border-red-600 rounded-bl-xl z-10 pointer-events-none"></div>
+        <div class="absolute bottom-0 right-0 w-16 h-16 border-b-4 border-r-4 border-red-600 rounded-br-xl z-10 pointer-events-none"></div>
+
+        <!-- Header -->
+        <header class="bg-gradient-to-r from-red-700 to-red-800 p-6 border-b-4 border-yellow-400 relative">
+            
+            <!-- Đồng hồ đếm ngược -->
+            <div class="absolute top-4 right-4 bg-white px-4 py-2 rounded-full shadow-lg border-2 border-red-600 flex items-center gap-2 transform rotate-2 z-20">
+                <i class="fas fa-clock text-red-600 animate-pulse"></i>
+                <span id="timer" class="font-bold text-red-800 text-lg">25:00</span>
+            </div>
+
+            <!-- Ô XEM ĐIỂM (Ẩn mặc định, hiện sau khi nộp bài) -->
+            <div id="header-score-box" class="absolute top-20 right-4 bg-white px-4 py-2 rounded-xl shadow-xl border-4 border-yellow-400 hidden flex-col items-center transform -rotate-2 z-20 animate-bounce-in">
+                <span class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Điểm của bạn</span>
+                <span id="header-score-val" class="font-black text-4xl text-red-600 leading-none drop-shadow-sm">0/20</span>
+            </div>
+            
+            <div class="text-center mb-6">
+                <h2 class="text-yellow-200 uppercase tracking-widest text-sm font-bold drop-shadow-md">Môn Lịch Sử - Lớp 7</h2>
+                <h1 class="text-3xl md:text-5xl font-bold text-yellow-300 calligraphy mt-2 drop-shadow-lg leading-tight">Nhà Lý Xây Dựng <br> & Phát Triển Đất Nước</h1>
+                <p class="text-white italic mt-2 text-lg">(1009 – 1225)</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6 bg-white/10 p-6 rounded-lg border border-yellow-200/30 backdrop-blur-sm">
+                <div>
+                    <label class="block text-white text-sm font-bold mb-2 uppercase"><i class="fas fa-user-graduate mr-1 text-yellow-300"></i> Họ và tên học sinh:</label>
+                    <input type="text" placeholder="Nhập tên của em..." class="tet-input w-full py-3 px-4 rounded-lg font-bold text-lg text-gray-800 placeholder-gray-400">
+                </div>
+                <div>
+                    <label class="block text-white text-sm font-bold mb-2 uppercase"><i class="fas fa-users mr-1 text-yellow-300"></i> Lớp:</label>
+                    <input type="text" placeholder="Ví dụ: 7A1" class="tet-input w-full py-3 px-4 rounded-lg font-bold text-lg text-gray-800 placeholder-gray-400">
+                </div>
+            </div>
+        </header>
+
+        <!-- Content - Nền trắng hoàn toàn -->
+        <main class="p-6 md:p-8 space-y-10 bg-white">
+            
+            <!-- Câu 1: Sắp xếp -->
+            <section id="q1-section" class="bg-white rounded-xl p-6 shadow-md border-2 border-gray-100 hover:border-orange-300 transition">
+                <div class="flex justify-between items-center mb-4 border-b pb-2 border-gray-100">
+                    <h3 class="text-xl font-bold text-gray-800 serif"><span class="bg-red-100 text-red-800 px-2 rounded mr-2 border border-red-200">Câu 1</span> Sắp xếp sự kiện (5 điểm)</h3>
+                    <span class="text-xs font-bold uppercase tracking-wider text-orange-600 bg-orange-50 px-2 py-1 rounded border border-orange-100"><i class="fas fa-hand-pointer mr-1"></i> Kéo - Thả</span>
+                </div>
+                <p class="mb-4 text-gray-700">Sắp xếp các thẻ sự kiện vào cột bên phải theo đúng trình tự thời gian.</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Source items -->
+                    <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                        <h4 class="font-bold text-gray-600 mb-3 text-sm uppercase text-center">Kho dữ liệu</h4>
+                        <div id="q1-source" class="space-y-3">
+                            <!-- Items will be injected by JS via shuffling -->
+                        </div>
+                    </div>
+
+                    <!-- Target Slots -->
+                    <div class="bg-yellow-50/50 p-4 rounded-lg border-2 border-dashed border-yellow-400 relative">
+                        <h4 class="font-bold text-yellow-800 mb-3 text-sm uppercase text-center">Trình tự thời gian</h4>
+                        <div id="q1-target" class="space-y-3 min-h-[200px] flex flex-col">
+                            <div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-10">
+                                <i class="fas fa-history text-6xl text-gray-400"></i>
+                            </div>
+                            <p class="text-center text-gray-400 italic text-sm mt-8 pointer-events-none" id="q1-placeholder">Bấm vào thẻ bên trái để chuyển sang đây...</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Câu 2: Nối -->
+            <section id="q2-section" class="bg-white rounded-xl p-6 shadow-md border-2 border-gray-100 hover:border-green-300 transition">
+                <div class="flex justify-between items-center mb-4 border-b pb-2 border-gray-100">
+                    <h3 class="text-xl font-bold text-gray-800 serif"><span class="bg-green-100 text-green-800 px-2 rounded mr-2 border border-green-200">Câu 2</span> Nối nội dung (5 điểm)</h3>
+                    <span class="text-xs font-bold uppercase tracking-wider text-green-600 bg-green-50 px-2 py-1 rounded border border-green-100"><i class="fas fa-link mr-1"></i> Ghép đôi</span>
+                </div>
+                <p class="mb-4 text-gray-700">Chọn một ô ở <b>Cột A</b> rồi chọn ô tương ứng ở <b>Cột B</b>.</p>
+                
+                <div class="grid grid-cols-2 gap-4 md:gap-8 relative">
+                    <!-- Column A -->
+                    <div class="space-y-4" id="col-a">
+                        <!-- Filled by JS -->
+                    </div>
+                    
+                    <!-- Column B -->
+                    <div class="space-y-4" id="col-b">
+                        <!-- Filled by JS -->
+                    </div>
+                </div>
+                <div class="text-center mt-4">
+                     <button onclick="resetMatching()" class="text-sm text-gray-500 hover:text-red-600 underline"><i class="fas fa-undo mr-1"></i> Làm lại câu này</button>
+                </div>
+            </section>
+
+            <!-- Câu 3: Trắc nghiệm -->
+            <section id="q3-section" class="bg-white rounded-xl p-6 shadow-md border-2 border-gray-100 hover:border-blue-300 transition">
+                <div class="flex justify-between items-center mb-4 border-b pb-2 border-gray-100">
+                    <h3 class="text-xl font-bold text-gray-800 serif"><span class="bg-blue-100 text-blue-800 px-2 rounded mr-2 border border-blue-200">Câu 3</span> Trắc nghiệm (5 điểm)</h3>
+                    <span class="text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-1 rounded border border-blue-100"><i class="fas fa-check-circle mr-1"></i> Chọn 1</span>
+                </div>
+                <div class="bg-blue-50/50 p-4 rounded-lg mb-4 border-l-4 border-blue-500">
+                    <p class="font-medium text-lg text-gray-800">Việc vua Lý Công Uẩn dời đô từ Hoa Lư ra Đại La có ý nghĩa gì quan trọng nhất?</p>
+                </div>
+                
+                <div class="space-y-3 pl-2">
+                    <label onclick="playSound('click')" class="flex items-center p-4 border-2 border-gray-100 rounded-xl cursor-pointer hover:bg-blue-50 hover:border-blue-200 transition group">
+                        <div class="w-6 h-6 rounded-full border-2 border-gray-300 group-hover:border-blue-500 flex items-center justify-center mr-3 relative bg-white">
+                            <input type="radio" name="q3" value="A" class="opacity-0 absolute inset-0 cursor-pointer">
+                            <div class="w-3 h-3 rounded-full bg-blue-500 opacity-0 transform scale-0 transition-all duration-200 check-dot"></div>
+                        </div>
+                        <span class="text-gray-700 group-hover:text-blue-900 font-medium">A. Thuận lợi cho phòng thủ quân sự.</span>
+                    </label>
+
+                    <label onclick="playSound('click')" class="flex items-center p-4 border-2 border-gray-100 rounded-xl cursor-pointer hover:bg-blue-50 hover:border-blue-200 transition group">
+                        <div class="w-6 h-6 rounded-full border-2 border-gray-300 group-hover:border-blue-500 flex items-center justify-center mr-3 relative bg-white">
+                            <input type="radio" name="q3" value="B" class="opacity-0 absolute inset-0 cursor-pointer">
+                            <div class="w-3 h-3 rounded-full bg-blue-500 opacity-0 transform scale-0 transition-all duration-200 check-dot"></div>
+                        </div>
+                        <span class="text-gray-700 group-hover:text-blue-900 font-medium">B. Phù hợp cho sự phát triển lâu dài của đất nước.</span>
+                    </label>
+
+                    <label onclick="playSound('click')" class="flex items-center p-4 border-2 border-gray-100 rounded-xl cursor-pointer hover:bg-blue-50 hover:border-blue-200 transition group">
+                        <div class="w-6 h-6 rounded-full border-2 border-gray-300 group-hover:border-blue-500 flex items-center justify-center mr-3 relative bg-white">
+                            <input type="radio" name="q3" value="C" class="opacity-0 absolute inset-0 cursor-pointer">
+                            <div class="w-3 h-3 rounded-full bg-blue-500 opacity-0 transform scale-0 transition-all duration-200 check-dot"></div>
+                        </div>
+                        <span class="text-gray-700 group-hover:text-blue-900 font-medium">C. Gần biển để thuận lợi buôn bán với nước ngoài.</span>
+                    </label>
+
+                    <label onclick="playSound('click')" class="flex items-center p-4 border-2 border-gray-100 rounded-xl cursor-pointer hover:bg-blue-50 hover:border-blue-200 transition group">
+                        <div class="w-6 h-6 rounded-full border-2 border-gray-300 group-hover:border-blue-500 flex items-center justify-center mr-3 relative bg-white">
+                            <input type="radio" name="q3" value="D" class="opacity-0 absolute inset-0 cursor-pointer">
+                            <div class="w-3 h-3 rounded-full bg-blue-500 opacity-0 transform scale-0 transition-all duration-200 check-dot"></div>
+                        </div>
+                        <span class="text-gray-700 group-hover:text-blue-900 font-medium">D. Do Hoa Lư chật hẹp và thường xuyên bị thiên tai.</span>
+                    </label>
+                </div>
+            </section>
+
+            <!-- Câu 4: Đúng Sai -->
+            <section id="q4-section" class="bg-white rounded-xl p-6 shadow-md border-2 border-gray-100 hover:border-purple-300 transition">
+                <div class="flex justify-between items-center mb-4 border-b pb-2 border-gray-100">
+                    <h3 class="text-xl font-bold text-gray-800 serif"><span class="bg-purple-100 text-purple-800 px-2 rounded mr-2 border border-purple-200">Câu 4</span> Đúng / Sai (5 điểm)</h3>
+                    <span class="text-xs font-bold uppercase tracking-wider text-purple-600 bg-purple-50 px-2 py-1 rounded border border-purple-100"><i class="fas fa-check-square mr-1"></i> Đánh dấu</span>
+                </div>
+                
+                <div class="overflow-x-auto rounded-lg border border-gray-200">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="p-4 border-b text-gray-600 font-bold uppercase text-xs w-2/3">Nội dung</th>
+                                <th class="p-4 border-b text-center w-1/6 text-green-700 font-bold uppercase text-xs">Đúng</th>
+                                <th class="p-4 border-b text-center w-1/6 text-red-700 font-bold uppercase text-xs">Sai</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            <tr class="hover:bg-gray-50 transition">
+                                <td class="p-4 text-gray-800 font-medium">1. Nhà Lý chia cả nước thành 24 lộ, phủ.</td>
+                                <td class="text-center p-2"><input type="radio" name="q4_1" value="T" onclick="playSound('click')" class="w-5 h-5 accent-green-600 cursor-pointer"></td>
+                                <td class="text-center p-2"><input type="radio" name="q4_1" value="F" onclick="playSound('click')" class="w-5 h-5 accent-red-600 cursor-pointer"></td>
+                            </tr>
+                            <tr class="hover:bg-gray-50 transition">
+                                <td class="p-4 text-gray-800 font-medium">2. Bộ Hình thư được ban hành vào năm 1042.</td>
+                                <td class="text-center p-2"><input type="radio" name="q4_2" value="T" onclick="playSound('click')" class="w-5 h-5 accent-green-600 cursor-pointer"></td>
+                                <td class="text-center p-2"><input type="radio" name="q4_2" value="F" onclick="playSound('click')" class="w-5 h-5 accent-red-600 cursor-pointer"></td>
+                            </tr>
+                            <tr class="hover:bg-gray-50 transition">
+                                <td class="p-4 text-gray-800 font-medium">3. Thời Lý, Nho giáo là tôn giáo duy nhất được coi trọng.</td>
+                                <td class="text-center p-2"><input type="radio" name="q4_3" value="T" onclick="playSound('click')" class="w-5 h-5 accent-green-600 cursor-pointer"></td>
+                                <td class="text-center p-2"><input type="radio" name="q4_3" value="F" onclick="playSound('click')" class="w-5 h-5 accent-red-600 cursor-pointer"></td>
+                            </tr>
+                            <tr class="hover:bg-gray-50 transition">
+                                <td class="p-4 text-gray-800 font-medium">4. Văn Miếu được xây dựng sau thời Trần.</td>
+                                <td class="text-center p-2"><input type="radio" name="q4_4" value="T" onclick="playSound('click')" class="w-5 h-5 accent-green-600 cursor-pointer"></td>
+                                <td class="text-center p-2"><input type="radio" name="q4_4" value="F" onclick="playSound('click')" class="w-5 h-5 accent-red-600 cursor-pointer"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Footer -->
+        <footer class="bg-gradient-to-r from-red-700 to-red-800 text-yellow-100 p-8 text-center border-t-4 border-yellow-500">
+            <button onclick="submitQuiz()" class="group relative inline-flex items-center justify-center px-8 py-4 text-lg font-bold text-red-900 transition-all duration-200 bg-yellow-400 font-pj rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-400 transform hover:scale-105 shadow-xl hover:shadow-yellow-500/50">
+                <span class="absolute inset-0 transition-all duration-1000 transform translate-x-12 -translate-y-12 bg-white opacity-10 rotate-45 group-hover:translate-x-40"></span>
+                <i class="fas fa-paper-plane mr-2"></i> HOÀN THÀNH & NỘP BÀI
+            </button>
+            <p class="mt-4 text-red-200/80 text-sm font-medium">Chúc em đạt kết quả cao!</p>
+        </footer>
+
+    </div>
+
+    <!-- Modal Kết quả -->
+    <div id="result-modal" class="fixed inset-0 bg-black/80 hidden flex items-center justify-center z-50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl p-0 max-w-lg w-full mx-4 text-center shadow-2xl transform transition-all scale-100 overflow-hidden relative">
+            <!-- Header Modal -->
+            <div class="bg-red-600 p-6 bg-[url('https://www.transparenttextures.com/patterns/diagmonds-light.png')]">
+                <div class="mb-2 text-7xl animate-bounce" id="modal-icon">🏆</div>
+                <h2 class="text-3xl font-bold text-yellow-300 calligraphy">Kết Quả Bài Làm</h2>
+            </div>
+            
+            <div class="p-8">
+                <p class="text-gray-600 mb-4 font-medium">Em đã hoàn thành xuất sắc nhiệm vụ!</p>
+                
+                <div class="text-6xl font-black text-red-600 mb-2 tracking-tighter" id="total-score">0/20</div>
+                <p class="text-gray-400 text-sm uppercase tracking-widest mb-6">Tổng điểm</p>
+
+                <div class="bg-gray-50 p-4 rounded-xl mb-6 text-sm space-y-2 border border-gray-100 text-left">
+                    <div class="flex justify-between"><span>Câu 1 (Sắp xếp):</span> <span id="s1" class="font-bold text-gray-800">0</span></div>
+                    <div class="flex justify-between"><span>Câu 2 (Nối):</span> <span id="s2" class="font-bold text-gray-800">0</span></div>
+                    <div class="flex justify-between"><span>Câu 3 (Trắc nghiệm):</span> <span id="s3" class="font-bold text-gray-800">0</span></div>
+                    <div class="flex justify-between"><span>Câu 4 (Đúng/Sai):</span> <span id="s4" class="font-bold text-gray-800">0</span></div>
+                </div>
+
+                <button onclick="closeModal()" class="w-full bg-gray-800 text-white font-bold py-3 px-6 rounded-lg hover:bg-gray-700 transition shadow-lg">
+                    <i class="fas fa-redo mr-2"></i> Xem lại bài làm
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- SOUND UTILS ---
+        function playSound(type) {
+            const sounds = {
+                'correct': document.getElementById('sound-correct'),
+                'wrong': document.getElementById('sound-wrong'),
+                'click': document.getElementById('sound-click')
+            };
+            if (sounds[type]) {
+                sounds[type].currentTime = 0;
+                sounds[type].play().catch(e => console.log("Audio autoplay might be blocked", e));
+            }
+        }
+
+        // --- RADIO UI FIX ---
+        // Add visual feedback for custom radio buttons
+        document.querySelectorAll('input[type="radio"]').forEach(radio => {
+            radio.addEventListener('change', function() {
+                // Reset dots in same group (for Q3)
+                if(this.name === 'q3') {
+                    document.querySelectorAll('input[name="q3"]').forEach(r => {
+                        r.nextElementSibling.classList.remove('opacity-100', 'scale-100');
+                        r.nextElementSibling.classList.add('opacity-0', 'scale-0');
+                    });
+                }
+                // Show dot for checked
+                if(this.checked && this.nextElementSibling && this.nextElementSibling.classList.contains('check-dot')) {
+                    this.nextElementSibling.classList.remove('opacity-0', 'scale-0');
+                    this.nextElementSibling.classList.add('opacity-100', 'scale-100');
+                }
+            });
+        });
+
+        // --- DATA & CONFIG ---
+        const q1Data = [
+            { id: 'ev1', text: 'Lý Công Uẩn lên ngôi vua' },
+            { id: 'ev2', text: 'Dời đô từ Hoa Lư ra Đại La' },
+            { id: 'ev3', text: 'Đổi tên Đại La thành Thăng Long' },
+            { id: 'ev4', text: 'Đổi tên nước là Đại Việt' }
+        ];
+        const q1CorrectOrder = ['ev1', 'ev2', 'ev3', 'ev4'];
+        
+        const q2Data = {
+            A: [
+                {id: 'a1', text: 'A. Thăng Long'},
+                {id: 'a2', text: 'B. Bộ Hình thư'},
+                {id: 'a3', text: 'C. Ngụ binh ư nông'},
+                {id: 'a4', text: 'D. Văn Miếu – Quốc Tử Giám'}
+            ],
+            B: [
+                {id: 'b1', text: '1. Chính sách quân sự thời Lý', match: 'a3'},
+                {id: 'b2', text: '2. Kinh đô của nhà Lý', match: 'a1'},
+                {id: 'b3', text: '3. Bộ luật đầu tiên của nước ta', match: 'a2'},
+                {id: 'b4', text: '4. Trung tâm giáo dục lớn thời Lý', match: 'a4'}
+            ]
+        };
+
+        // --- INIT ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initQ1();
+            initQ2();
+            startTimer(25 * 60);
+        });
+
+        // --- TIMER ---
+        function startTimer(duration) {
+            let timer = duration, minutes, seconds;
+            const display = document.querySelector('#timer');
+            const interval = setInterval(function () {
+                minutes = parseInt(timer / 60, 10);
+                seconds = parseInt(timer % 60, 10);
+                minutes = minutes < 10 ? "0" + minutes : minutes;
+                seconds = seconds < 10 ? "0" + seconds : seconds;
+                display.textContent = minutes + ":" + seconds;
+                if (--timer < 0) {
+                    clearInterval(interval);
+                    timer = 0;
+                    alert("Đã hết thời gian làm bài!");
+                    submitQuiz();
+                }
+            }, 1000);
+        }
+
+        // --- Q1 LOGIC (Ordering) ---
+        let currentOrder = [];
+
+        function initQ1() {
+            // Shuffle
+            const shuffled = [...q1Data].sort(() => Math.random() - 0.5);
+            const sourceContainer = document.getElementById('q1-source');
+            
+            shuffled.forEach(item => {
+                const el = document.createElement('div');
+                el.className = 'draggable-item bg-white border border-orange-200 p-3 rounded shadow-sm text-gray-700 flex justify-between items-center hover:bg-orange-50';
+                el.innerHTML = `<span class="font-medium">${item.text}</span> <i class="fas fa-arrow-right text-orange-400"></i>`;
+                el.onclick = () => { playSound('click'); addToTarget(item); };
+                sourceContainer.appendChild(el);
+            });
+        }
+
+        function addToTarget(item) {
+            if (!currentOrder.find(i => i.id === item.id)) {
+                currentOrder.push(item);
+                renderQ1();
+            }
+        }
+
+        function removeFromTarget(index) {
+            currentOrder.splice(index, 1);
+            renderQ1();
+        }
+
+        function renderQ1() {
+            const sourceContainer = document.getElementById('q1-source');
+            const targetContainer = document.getElementById('q1-target');
+            const placeholder = document.getElementById('q1-placeholder');
+
+            // Render Target
+            targetContainer.innerHTML = '';
+            // Always keep placeholder hidden/shown logic
+            if (currentOrder.length === 0) {
+                 // Re-add placeholder structure if empty
+                 targetContainer.innerHTML = `<div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-10"><i class="fas fa-history text-6xl text-gray-400"></i></div><p class="text-center text-gray-400 italic text-sm mt-8 pointer-events-none">Bấm vào thẻ bên trái để chuyển sang đây...</p>`;
+            }
+            
+            currentOrder.forEach((item, index) => {
+                const el = document.createElement('div');
+                el.className = 'draggable-item bg-yellow-100 border border-yellow-300 p-3 rounded shadow-sm text-yellow-900 flex justify-between items-center animate-bounce-in relative z-10';
+                el.innerHTML = `<div class="flex items-center"><span class="bg-yellow-500 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2 font-bold">${index + 1}</span> <span class="font-medium">${item.text}</span></div> <i class="fas fa-times text-red-400 hover:text-red-600"></i>`;
+                el.onclick = () => { playSound('click'); removeFromTarget(index); };
+                targetContainer.appendChild(el);
+            });
+
+            // Render Source (Only those not in currentOrder)
+            sourceContainer.innerHTML = '';
+            q1Data.forEach(item => {
+                if (!currentOrder.find(i => i.id === item.id)) {
+                    const el = document.createElement('div');
+                    el.className = 'draggable-item bg-white border border-orange-200 p-3 rounded shadow-sm text-gray-700 flex justify-between items-center hover:bg-orange-50';
+                    el.innerHTML = `<span class="font-medium">${item.text}</span> <i class="fas fa-arrow-right text-orange-400"></i>`;
+                    el.onclick = () => { playSound('click'); addToTarget(item); };
+                    sourceContainer.appendChild(el);
+                }
+            });
+        }
+
+        // --- Q2 LOGIC (Matching) ---
+        let selectedLeft = null;
+        let matches = {}; 
+
+        function initQ2() {
+            const colA = document.getElementById('col-a');
+            const colB = document.getElementById('col-b');
+
+            q2Data.A.forEach(item => {
+                const el = document.createElement('div');
+                el.id = item.id;
+                el.className = 'match-item p-4 border-2 border-gray-200 rounded-lg cursor-pointer bg-white text-gray-700 font-medium hover:border-green-400';
+                el.innerText = item.text;
+                el.onclick = () => { playSound('click'); selectLeft(item.id); };
+                colA.appendChild(el);
+            });
+
+            const shuffledB = [...q2Data.B].sort(() => Math.random() - 0.5);
+            shuffledB.forEach(item => {
+                const el = document.createElement('div');
+                el.id = item.id;
+                el.className = 'match-item p-4 border-2 border-gray-200 rounded-lg cursor-pointer bg-white text-gray-700 hover:border-green-400';
+                el.innerText = item.text;
+                el.onclick = () => { playSound('click'); selectRight(item.id); };
+                colB.appendChild(el);
+            });
+        }
+
+        function selectLeft(id) {
+            if (matches[id]) return; 
+            if (selectedLeft) document.getElementById(selectedLeft).classList.remove('selected');
+            selectedLeft = id;
+            document.getElementById(id).classList.add('selected');
+        }
+
+        function selectRight(rightId) {
+            if (!selectedLeft) return; 
+            const leftEl = document.getElementById(selectedLeft);
+            const rightEl = document.getElementById(rightId);
+
+            leftEl.classList.remove('selected');
+            leftEl.classList.add('matched');
+            rightEl.classList.add('matched');
+
+            matches[selectedLeft] = rightId;
+
+            const colors = ['border-red-500', 'border-blue-500', 'border-green-500', 'border-purple-500'];
+            const color = colors[Object.keys(matches).length % colors.length];
+            
+            leftEl.classList.add(color);
+            rightEl.classList.add(color);
+            leftEl.classList.add('border-l-8'); // Visual emphasis
+            rightEl.classList.add('border-r-8');
+
+            selectedLeft = null;
+        }
+
+        function resetMatching() {
+            matches = {};
+            selectedLeft = null;
+            document.getElementById('col-a').innerHTML = '';
+            document.getElementById('col-b').innerHTML = '';
+            initQ2();
+        }
+
+        // --- GRADING LOGIC ---
+        function submitQuiz() {
+            let score = 0;
+            let feedback = { q1: 0, q2: 0, q3: 0, q4: 0 };
+
+            // Q1
+            let q1CorrectCount = 0;
+            currentOrder.forEach((item, index) => {
+                if (item.id === q1CorrectOrder[index]) q1CorrectCount++;
+            });
+            feedback.q1 = q1CorrectCount * 1.25; 
+            score += feedback.q1;
+
+            // Q2
+            const correctMatches = { 'a1': 'b2', 'a2': 'b3', 'a3': 'b1', 'a4': 'b4' };
+            let q2CorrectCount = 0;
+            for (let [left, right] of Object.entries(matches)) {
+                if (correctMatches[left] === right) q2CorrectCount++;
+            }
+            feedback.q2 = q2CorrectCount * 1.25; 
+            score += feedback.q2;
+
+            // Q3
+            const q3Val = document.querySelector('input[name="q3"]:checked')?.value;
+            if (q3Val === 'B') { feedback.q3 = 5; score += 5; }
+
+            // Q4
+            const q4Key = { q4_1: 'T', q4_2: 'T', q4_3: 'F', q4_4: 'F' };
+            let q4CorrectCount = 0;
+            for (let key in q4Key) {
+                const userVal = document.querySelector(`input[name="${key}"]:checked`)?.value;
+                if (userVal === q4Key[key]) q4CorrectCount++;
+            }
+            feedback.q4 = q4CorrectCount * 1.25; 
+            score += feedback.q4;
+
+            // Update Header Score Box
+            document.getElementById('header-score-val').innerText = score + "/20";
+            const scoreBox = document.getElementById('header-score-box');
+            scoreBox.classList.remove('hidden');
+            scoreBox.classList.add('flex');
+
+            // Show Result Modal
+            document.getElementById('total-score').innerText = score + "/20";
+            document.getElementById('s1').innerText = feedback.q1 + "/5";
+            document.getElementById('s2').innerText = feedback.q2 + "/5";
+            document.getElementById('s3').innerText = feedback.q3 + "/5";
+            document.getElementById('s4').innerText = feedback.q4 + "/5";
+            
+            const modalIcon = document.getElementById('modal-icon');
+            if (score >= 12) {
+                modalIcon.innerText = "🌟";
+                playSound('correct');
+            } else {
+                modalIcon.innerText = "💪";
+                playSound('wrong');
+            }
+
+            document.getElementById('result-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('result-modal').classList.add('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        
+        // Add subtle animation for draggable items
+        const style = document.createElement('style');
+        style.innerHTML = `
+            @keyframes bounceIn {
+                0% { opacity: 0; transform: scale(0.3); }
+                50% { opacity: 1; transform: scale(1.05); }
+                70% { transform: scale(0.9); }
+                100% { transform: scale(1); }
+            }
+            .animate-bounce-in { animation: bounceIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55); }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
